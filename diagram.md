@@ -24,6 +24,15 @@ erDiagram
         UUID course_id FK
     }
 
-    User }o--o{ Course : "enrolled_in"
+    Enrollment {
+        UUID id PK
+        UUID user_id FK
+        UUID course_id FK
+        Timestamp enrolled_at
+        String status
+    }
+
+    User ||--o{ Enrollment : "enrolls"
+    Course ||--o{ Enrollment : "has_enrollments"
     Course ||--|{ Module : "contains"
     User ||--o{ Course : "created_by"
