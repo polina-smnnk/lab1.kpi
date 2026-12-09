@@ -1,11 +1,12 @@
 # ER-модель EduFlow
 
-```mermaid 
+```mermaid
 erDiagram
     User {
         UUID id PK
         String email
         String full_name
+        String role
         Timestamp created_at
     }
 
