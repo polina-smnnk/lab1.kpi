@@ -1,44 +1,34 @@
-# Діаграма варіантів використання (EduFlow)
+# Use Case діаграма EduFlow (PlantUML)
 
-```mermaid
-flowchart LR
-    U(["Користувач"])
-    S(["Студент"])
-    T(["Викладач"])
-    IdP["«система»<br/>Identity Provider<br/>(Google OAuth 2.0)"]
-    Mail["«система»<br/>Email-сервіс"]
+```plantuml
+@startuml
+left to right direction
+skinparam packageStyle rectangle
 
-    S -->|узагальнення| U
-    T -->|узагальнення| U
+actor "Користувач" as User
+actor "Студент" as Student
+actor "Викладач" as Instructor
+actor "Identity Provider\n(Google OAuth 2.0)" as IdP <<система>>
 
-    subgraph EduFlow
-        UC1(["UC1 Увійти через OAuth"])
-        UC2(["UC2 Переглянути каталог курсів"])
-        UC3(["UC3 Записатися на курс"])
-        UC4(["UC4 Переглянути модулі курсу"])
-        UC5(["UC5 Створити курс"])
-        UC6(["UC6 Керувати модулями курсу"])
-        UC7(["UC7 Змінити порядок модулів"])
-        UC8(["UC8 Переглянути студентів курсу"])
-        UC9(["UC9 Перевірити сесію"])
-        UC10(["UC10 Надіслати лист-підтвердження"])
-    end
+Student --|> User
+Instructor --|> User
 
-    U --> UC1
-    U --> UC2
-    S --> UC3
-    S --> UC4
-    T --> UC5
-    T --> UC6
-    T --> UC8
+rectangle "EduFlow" {
+  usecase "UC1: Увійти в систему" as UC1
+  usecase "UC2: Переглянути каталог курсів" as UC2
+  usecase "UC3: Записатися на курс" as UC3
+  usecase "UC4: Переглянути модулі курсу" as UC4
+  usecase "UC5: Створити курс" as UC5
+  usecase "UC6: Додати модуль до курсу" as UC6
+}
 
-    UC1 --> IdP
-    UC10 --> Mail
+User --> UC1
+UC1 --> IdP
+User --> UC2
 
-    UC3 -.->|"«include»"| UC9
-    UC5 -.->|"«include»"| UC9
-    UC6 -.->|"«include»"| UC9
-    UC3 -.->|"«include»"| UC10
-    UC3 -.->|"«extend»"| UC2
-    UC7 -.->|"«extend»"| UC6
-```
+Student --> UC3
+Student --> UC4
+
+Instructor --> UC5
+Instructor --> UC6
+@enduml

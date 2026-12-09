@@ -1,11 +1,12 @@
 # ER-модель EduFlow
 
-```mermaid 
+```mermaid
 erDiagram
     User {
         UUID id PK
         String email
         String full_name
+        String role
         Timestamp created_at
     }
 
@@ -23,6 +24,15 @@ erDiagram
         UUID course_id FK
     }
 
-    User }o--o{ Course : "enrolled_in"
-    Course ||--|{ Module : "contains"
+    Enrollment {
+        UUID id PK
+        UUID user_id FK
+        UUID course_id FK
+        Timestamp enrolled_at
+        String status
+    }
+
+    User ||--o{ Enrollment : "enrolls"
+    Course ||--o{ Enrollment : "has_enrollments"
+    Course ||--o{ Module : "contains"
     User ||--o{ Course : "created_by"
