@@ -34,5 +34,5 @@ erDiagram
 
     User ||--o{ Enrollment : "enrolls"
     Course ||--o{ Enrollment : "has_enrollments"
-    Course ||--|{ Module : "contains"
+    Course ||--o{ Module : "contains"
     User ||--o{ Course : "created_by"
