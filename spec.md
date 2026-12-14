@@ -112,3 +112,41 @@ Feature: Запис студента на курс (UC3)
 | **R8** | Email Worker | `AcceptSignal` → `TrySend` → `Decision: Спроб < 6?` → `Wait10m` | До 6 повторних спроб кожні 10 хв при збої SMTP без блокування студента |
 | **R9** | — | — | **Поза обсягом (Out of Scope):** зміна статусу на `completed` належить до процесу проходження модулів (`UC4`), а не запису на курс |
 | **UC3** | Усі 4 Swimlanes | Повний потік `Start` → `EndOk` / `EndErr1..4` | Покриває основний потік та всі 4 альтернативні гілки відмови |
+
+
+# Завдання 5: Компонентна архітектура системи (Component Diagram)
+
+## 1. Межа системи, шари та контракти компонентів
+Компонентна архітектура (`diagram_component.md`) описує внутрішню будову `EduFlow` у вигляді модульного моноліту з трьома рівнями та асинхронним воркером:
+- **Клієнтський рівень:** `EduFlow Web SPA` взаємодіє з бекендом виключно по HTTPS/JSON (`NFR-03`, `NFR-04`).
+- **Шар API та транспорту:** `REST API & Auth Middleware` маршрутизує HTTP-запити до сервісів через інтерфейси `IAuthService`, `ICatalogService`, `ICourseAuthoringService`, `IEnrollmentService` та перевіряє дійсність сесії через `ISessionStore` (`R2`).
+- **Шар прикладних сервісів:**
+  - `AuthService` — виконує вхід через `IOAuth2Provider` (`UC1`), створює профіль `User` (`R1`) та відкриває сесію на 24 год (`NFR-03`).
+  - `CatalogService` — забезпечує пагіновану вибірку курсів за `title` (`UC2`, `NFR-01`).
+  - `CourseAuthoringService` — реалізує створення курсів (`UC5`) та додавання впорядкованих модулів (`UC6`).
+  - `EnrollmentService` — виконує бізнес-логіку запису на курс (`UC3`: `R3`–`R7`) без залежності від `CourseAuthoringService`, використовуючи напряму `ICourseRepository`, `IModuleRepository`, `IEnrollmentRepository` та `IOutboxRepository`.
+  - `EmailWorker` — фоновий обробник черги `IOutboxRepository`, який надсилає листи через `IMailSender` із ретраями (`R8`).
+- **Шар доступу до даних (Repository):** `UserRepository`, `CourseRepository`, `ModuleRepository`, `EnrollmentRepository` інкапсулюють роботу з доменними таблицями Завдання 1 у `PostgreSQL`, а `OutboxRepository` і `SessionStore` ізолюють інфраструктурні таблиці черги та сесій.
+- **Зовнішні сервіси (поза межею системи):** `Identity Provider (Google OAuth 2.0)` та `SMTP / Email Gateway`.
+
+## 2. Наскрізна матриця трасування архітектури (Завдання 1 ↔ 2 ↔ 3 ↔ 4 ↔ 5)
+
+| Компонент / Інтерфейс (Завд. 5) | Сутності ER (Завд. 1) | Вимоги та UC (Завд. 2) | Sequence (Завд. 3) | Activity Swimlane (Завд. 4) |
+| :--- | :--- | :--- | :--- | :--- |
+| `EduFlow Web SPA` | — | `UC1`–`UC6`, `NFR-04` | Учасник `Client` | Swimlane `Студент` |
+| `REST API & Auth Middleware` | — | `R2`, `UC1`–`UC6`, `NFR-01`, `NFR-03` | Учасник `APIGateway` | Swimlane `EduFlow Backend` (`CheckSession`) |
+| `AuthService` / `IAuthService` | `User` | `R1`, `R2`, `UC1`, `NFR-02`, `NFR-03` | Потік входу OAuth2 | Передумова `UC1` |
+| `CatalogService` / `ICatalogService` | `Course` | `UC2`, `NFR-01` | Запит списку курсів | — |
+| `CourseAuthoringService` / `ICourseAuthoringService` | `Course`, `Module` | `UC5`, `UC6` | Створення курсу/модуля | — |
+| `EnrollmentService` / `IEnrollmentService` | `Course`, `Module`, `Enrollment` | `R3`, `R4`, `R5`, `R6`, `R7`, `UC3` | Учасник `EnrollmentService` | Swimlane `EduFlow Backend` (`UC3`) |
+| `EmailWorker` / `IMailSender` | — | `R7`, `R8`, `NFR-02` | Асинхронний `EmailWorker` | Swimlane `Email Worker` |
+| `UserRepository` / `IUserRepository` | `User` | `R1`, `UC1` | Збереження `User` | — |
+| `CourseRepository` / `ICourseRepository` | `Course` | `R3`, `UC2`, `UC3`, `UC5` | Перевірка курсу (`R3`) | `QueryCourse` (`PostgreSQL DB`) |
+| `ModuleRepository` / `IModuleRepository` | `Module` | `R4`, `UC3`, `UC4`, `UC6` | Перевірка модулів (`R4`) | `QueryCourse` (`PostgreSQL DB`) |
+| `EnrollmentRepository` / `IEnrollmentRepository` | `Enrollment` | `R5`, `R6`, `UC3` | Перевірка дубля та `INSERT` | `WriteEnroll` (`PostgreSQL DB`) |
+| `OutboxRepository` / `IOutboxRepository` | `EmailOutbox` (фіз. БД, `ADR 004`) | `R7`, `R8` | Постановка в чергу `Outbox` | `WriteOutbox` (`PostgreSQL DB`) |
+| `SessionStore` / `ISessionStore` | `Session` (фіз. БД, `NFR-03`) | `R2`, `NFR-03` | Валідація токена сесії | `CheckSession` |
+| `Google OAuth 2.0` (`IOAuth2Provider`) | — | `R1`, `UC1`, `NFR-02` | Зовнішній `IdP` | — |
+| `SMTP / Email Gateway` (`IMailSender`) | — | `R7`, `R8`, `NFR-02` | Зовнішній `SMTP` | `TrySend` (`Email Worker`) |
+
+*Примітка:* Вимога `R9` (позначення курсу статусом `completed` після завершення останнього модуля) залишається поза обсягом поточного релізу згідно з розділом «Поза обсягом» Завдання 2 та буде реалізована як розширення `EnrollmentService` і `IEnrollmentRepository` на етапі впровадження `UC4`.

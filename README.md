@@ -7,7 +7,7 @@ EduFlow — вебплатформа онлайн-освіти для створ
 
 ### Завдання 1: Домен і модель даних (ER)
 - [Специфікація моделі даних](spec.md)
-- [ER-діама](diagram.md)
+- [ER-діаграма](diagram.md)
 - [ADR 001: Асоціативні сутності та зв'язки M:N](adr/001-mn-relation.md)
 - [Звіт захисту (Завдання 1)](DEFENSE.md)
 
@@ -31,3 +31,10 @@ EduFlow — вебплатформа онлайн-освіти для створ
 - [ADR 004: Патерн Transactional Outbox та асинхронна обробка сповіщень](adr/004-transactional-outbox-and-process-exceptions.md)
 - [Історія промптів та аудит ШІ (Завдання 4)](ai/prompts_task4.md)
 - [Звіт захисту (Завдання 4)](DEFENSE_task4.md)
+
+### Завдання 5: Компонентна архітектура (Component Diagram)
+- [Специфікація компонентів та наскрізна матриця трасування](spec.md)
+- [Діаграма компонентів (Component Diagram)](diagram_component.md)
+- [ADR 005: Багатошарова модульна архітектура з патерном Repository](adr/005-layered-modular-architecture-and-repository-pattern.md)
+- [Історія промптів та аудит ШІ (Завдання 5)](ai/prompts_task5.md)
+- [Звіт захисту (Завдання 5)](DEFENSE_task5.md)
