@@ -32,3 +32,4 @@ Student --> UC4
 Instructor --> UC5
 Instructor --> UC6
 @enduml
+```
