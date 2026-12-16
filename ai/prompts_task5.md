@@ -28,3 +28,15 @@
 ### Мої власні рішення після перевірки:
 1. Для сторінки каталогу (`UC2`, `NFR-01`) достатньо даних із `ICourseRepository`, що мінімізує зайві JOIN-запити і допомагає вкластися в `≤ 1 с`; модулі завантажуються при відкритті конкретного курсу або перевірці в `EnrollService`.
 2. `REST API & Auth Middleware` перевіряє валідність cookie-сесії через `ISessionStore` на всіх захищених маршрутах (`R2`), тоді як `AuthService` відповідає за OAuth-обмін із `IOAuth2Provider`, створення профілю через `IUserRepository` (`R1`) та генерацію нової сесії (`NFR-03`).
+---
+
+## Промпт 3: Переведення компонентної діаграми у нотацію PlantUML Component Diagram
+> Переведи компонентну модель EduFlow із Mermaid flowchart у повноцінну нотацію PlantUML component: оформи шари пакетами (package), внеси EduFlow Web SPA всередину межі системи EduFlow, додай порти (HTTP/REST, SQL, OIDC, SMTP), залиш lollipop/socket лише для замінних зовнішніх контрактів IOAuth2Provider та IMailSender, заміни внутрішні зв'язки на пунктирні залежності та покажи асинхронний сигнал EmailQueued до EmailWorker.
+
+### Відповідь ШІ (чернетка PlantUML):
+> Згенеровано PlantUML-опис `diagram_component.puml` і рендер `diagram_component.svg` із пакетами рівнів, портами `portin`/`portout`, елементом `database PostgreSQL`, зовнішніми системами `Google OAuth 2.0` і `SMTP / Email Gateway` через lollipop/socket та асинхронною залежністю `<<async signal>> EmailQueued` від `EnrollmentService` до `EmailWorker`.
+
+### Моя звірка з ланцюгом Завдань 1–4 та ручне доопрацювання специфікації:
+1. **Звірка з Завданням 4 (`diagram_activity.md`):** Додано сигнал `EmailQueued` між `EnrollmentService` та `EmailWorker`, внесено `EduFlow Web SPA` у межу системи та виправлено в матриці посилання на вузол `ReadDB` у доріжці `PostgreSQL DB`.
+2. **Звірка з Завданням 3 (`diagram_seq.md`):** Узгоджено учасників п'яти діаграм `UC3` (`Web UI`, `EnrollmentController`, `AuthService`, `CourseService`, `EnrollmentService`, `БД`, `NotificationService`, `Email-сервіс`) із компонентами Завдання 5 та зафіксовано це у `ADR 005`, `spec.md` і `DEFENSE_task5.md`.
+3. **Звірка з Завданням 2 (`spec.md`):** Додано протокольні порти (`HTTP/REST`, `SQL`, `OIDC`, `SMTP`) під вимоги безпеки та зовнішніх інтеграцій (`R1`, `R2`, `R7`, `NFR-02`, `NFR-03`).

@@ -1,99 +1,98 @@
 # Компонентна архітектура EduFlow
 
-```mermaid
-flowchart TB
-    subgraph ClientSide["Клієнтський рівень"]
-        WebClient["«component»\nEduFlow Web SPA"]
-    end
+Візуальний рендер, згенерований із `diagram_component.puml`:
 
-    subgraph EduFlowSystem["«system» EduFlow Backend"]
-        subgraph APILayer["Шар API та транспорту"]
-            RestGateway["«component»\nREST API & Auth Middleware"]
-        end
+![Компонентна діаграма EduFlow](./diagram_component.svg)
 
-        IAuth((("«interface»\nIAuthService")))
-        ICatalog((("«interface»\nICatalogService")))
-        ICourseMgmt((("«interface»\nICourseAuthoringService")))
-        IEnroll((("«interface»\nIEnrollmentService")))
+## Текстовий опис моделі (PlantUML)
 
-        subgraph ServiceLayer["Шар прикладних сервісів"]
-            AuthService["«component»\nAuthService"]
-            CatalogService["«component»\nCatalogService"]
-            CourseService["«component»\nCourseAuthoringService"]
-            EnrollService["«component»\nEnrollmentService"]
-            EmailWorker["«component»\nEmailWorker"]
-        end
+```plantuml
+@startuml
+top to bottom direction
+skinparam componentStyle uml2
 
-        IUserRepo((("«interface»\nIUserRepository")))
-        ICourseRepo((("«interface»\nICourseRepository")))
-        IModuleRepo((("«interface»\nIModuleRepository")))
-        IEnrollRepo((("«interface»\nIEnrollmentRepository")))
-        IOutboxRepo((("«interface»\nIOutboxRepository")))
-        ISessionStore((("«interface»\nISessionStore")))
+interface "IOAuth2Provider" as IOAuth2
+interface "IMailSender" as IMail
 
-        subgraph DataLayer["Шар доступу до даних (Repository)"]
-            UserRepo["«component»\nUserRepository"]
-            CourseRepo["«component»\nCourseRepository"]
-            ModuleRepo["«component»\nModuleRepository"]
-            EnrollRepo["«component»\nEnrollmentRepository"]
-            OutboxRepo["«component»\nOutboxRepository"]
-            SessionRepo["«component»\nSessionStore"]
-        end
+rectangle "Система EduFlow" as EduFlowSystem {
 
-        DB[("«database»\nPostgreSQL")]
-    end
+  package "Клієнтський рівень" {
+    component "EduFlow Web SPA" as WebSPA {
+      portout "HTTPS" as SpaHttpsOut
+    }
+  }
 
-    IOAuth2((("«interface»\nIOAuth2Provider")))
-    IMail((("«interface»\nIMailSender")))
+  package "Шар API та транспорту" {
+    component "REST API & Auth Middleware" as RestGateway {
+      portin "HTTP/REST" as ApiHttpIn
+    }
+  }
 
-    subgraph ExternalSystems["Зовнішні сервіси (поза межею системи)"]
-        GoogleIdP["«external system»\nIdentity Provider (Google OAuth 2.0)"]
-        SMTPGateway["«external system»\nSMTP / Email Gateway"]
-    end
+  package "Шар прикладних сервісів" {
+    component "AuthService" as AuthService {
+      portout "OIDC" as OidcPort
+    }
+    component "CatalogService" as CatalogService
+    component "CourseAuthoringService" as CourseService
+    component "EnrollmentService" as EnrollService
+    component "EmailWorker" as EmailWorker {
+      portout "SMTP" as SmtpPort
+    }
+  }
 
-    WebClient -- "HTTPS / JSON" --> RestGateway
+  package "Шар доступу до даних (Repository)" {
+    component "UserRepository" as UserRepo
+    component "CourseRepository" as CourseRepo
+    component "ModuleRepository" as ModuleRepo
+    component "EnrollmentRepository" as EnrollRepo
+    component "OutboxRepository" as OutboxRepo
+    component "SessionStore" as SessionRepo
+  }
 
-    RestGateway -. "uses" .-> IAuth
-    RestGateway -. "uses" .-> ICatalog
-    RestGateway -. "uses" .-> ICourseMgmt
-    RestGateway -. "uses" .-> IEnroll
-    RestGateway -. "uses" .-> ISessionStore
+  database "PostgreSQL" as DB {
+    portin "SQL" as PgSqlIn
+  }
+}
 
-    IAuth --- AuthService
-    ICatalog --- CatalogService
-    ICourseMgmt --- CourseService
-    IEnroll --- EnrollService
+component "Identity Provider\n(Google OAuth 2.0)" as GoogleIdP <<external system>>
+component "SMTP / Email Gateway" as SMTPGateway <<external system>>
 
-    AuthService -. "uses" .-> IUserRepo
-    AuthService -. "uses" .-> ISessionStore
-    AuthService -. "uses" .-> IOAuth2
+SpaHttpsOut --> ApiHttpIn : HTTPS / JSON
 
-    CatalogService -. "uses" .-> ICourseRepo
+RestGateway ..> AuthService : <<uses>>
+RestGateway ..> CatalogService : <<uses>>
+RestGateway ..> CourseService : <<uses>>
+RestGateway ..> EnrollService : <<uses>>
+RestGateway ..> SessionRepo : <<uses>>
 
-    CourseService -. "uses" .-> ICourseRepo
-    CourseService -. "uses" .-> IModuleRepo
+EnrollService ..> EmailWorker : <<async signal>>\nEmailQueued
 
-    EnrollService -. "uses" .-> ICourseRepo
-    EnrollService -. "uses" .-> IModuleRepo
-    EnrollService -. "uses" .-> IEnrollRepo
-    EnrollService -. "uses" .-> IOutboxRepo
+AuthService ..> UserRepo : <<uses>>
+AuthService ..> SessionRepo : <<uses>>
 
-    EmailWorker -. "uses" .-> IOutboxRepo
-    EmailWorker -. "uses" .-> IMail
+CatalogService ..> CourseRepo : <<uses>>
 
-    IUserRepo --- UserRepo
-    ICourseRepo --- CourseRepo
-    IModuleRepo --- ModuleRepo
-    IEnrollRepo --- EnrollRepo
-    IOutboxRepo --- OutboxRepo
-    ISessionStore --- SessionRepo
+CourseService ..> CourseRepo : <<uses>>
+CourseService ..> ModuleRepo : <<uses>>
 
-    UserRepo --> DB
-    CourseRepo --> DB
-    ModuleRepo --> DB
-    EnrollRepo --> DB
-    OutboxRepo --> DB
-    SessionRepo --> DB
+EnrollService ..> CourseRepo : <<uses>>
+EnrollService ..> ModuleRepo : <<uses>>
+EnrollService ..> EnrollRepo : <<uses>>
+EnrollService ..> OutboxRepo : <<uses>>
 
-    IOAuth2 --- GoogleIdP
-    IMail --- SMTPGateway
+EmailWorker ..> OutboxRepo : <<uses>>
+
+UserRepo --> PgSqlIn
+CourseRepo --> PgSqlIn
+ModuleRepo --> PgSqlIn
+EnrollRepo --> PgSqlIn
+OutboxRepo --> PgSqlIn
+SessionRepo --> PgSqlIn
+
+GoogleIdP -- IOAuth2
+OidcPort --( IOAuth2
+
+SMTPGateway -- IMail
+SmtpPort --( IMail
+@enduml
+```
