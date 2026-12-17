@@ -175,6 +175,9 @@ Feature: Запис студента на курс (UC3)
 - **Шар доступу до даних та БД:** репозиторії `UserRepository`, `CourseRepository`, `ModuleRepository`, `EnrollmentRepository`, `OutboxRepository` та `SessionStore` підключаються до вхідного порту `SQL` внутрішньої `database PostgreSQL`.
 - **Зовнішні системи (поза межею системи):** `Identity Provider (Google OAuth 2.0)` (надає інтерфейс `IOAuth2Provider`) та `SMTP / Email Gateway` (надає інтерфейс `IMailSender`).
 
+
+- **Інфраструктурна таблиця `Session` (`NFR-03`):** фізична таблиця сесій (`id`/`token_hash`, `user_id` FK → `User.id`, `created_at`, `expires_at`, TTL `24 год`), винесена за межі концептуальної ER-моделі Завдання 1 за аналогією з `EmailOutbox` (`ADR 004`) та доступна виключно через `SessionStore` (зафіксовано в `ADR 005`).
+
 ## 2. Наскрізна матриця трасування архітектури (Завдання 1 ↔ 2 ↔ 3 ↔ 4 ↔ 5)
 
 | Компонент / Інтерфейс (Завд. 5) | Сутності ER (Завд. 1) | Вимоги та UC (Завд. 2) | Учасник Sequence (Завд. 3, `diagram_seq.md`) | Activity Swimlane (Завд. 4, `diagram_activity.md`) |
