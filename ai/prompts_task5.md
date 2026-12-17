@@ -30,13 +30,204 @@
 2. `REST API & Auth Middleware` перевіряє валідність cookie-сесії через `ISessionStore` на всіх захищених маршрутах (`R2`), тоді як `AuthService` відповідає за OAuth-обмін із `IOAuth2Provider`, створення профілю через `IUserRepository` (`R1`) та генерацію нової сесії (`NFR-03`).
 ---
 
-## Промпт 3: Переведення компонентної діаграми у нотацію PlantUML Component Diagram
-> Переведи компонентну модель EduFlow із Mermaid flowchart у повноцінну нотацію PlantUML component: оформи шари пакетами (package), внеси EduFlow Web SPA всередину межі системи EduFlow, додай порти (HTTP/REST, SQL, OIDC, SMTP), залиш lollipop/socket лише для замінних зовнішніх контрактів IOAuth2Provider та IMailSender, заміни внутрішні зв'язки на пунктирні залежності та покажи асинхронний сигнал EmailQueued до EmailWorker.
+## Промпт 3: Перенесення компонентної діаграми у PlantUML та оновлення PR #5
 
-### Відповідь ШІ (чернетка PlantUML):
-> Згенеровано PlantUML-опис `diagram_component.puml` і рендер `diagram_component.svg` із пакетами рівнів, портами `portin`/`portout`, елементом `database PostgreSQL`, зовнішніми системами `Google OAuth 2.0` і `SMTP / Email Gateway` через lollipop/socket та асинхронною залежністю `<<async signal>> EmailQueued` від `EnrollmentService` до `EmailWorker`.
+> Переведи компонентну діаграму системи EduFlow із Mermaid у повноцінну нотацію PlantUML Component Diagram із портами, контрактами lollipop/socket для зовнішніх сервісів та SVG-рендером, узгодь артефакти Завдання 5 із Завданнями 1–4 і підготуй зміни для фіксації в одному коміті у PR #5.
 
-### Моя звірка з ланцюгом Завдань 1–4 та ручне доопрацювання специфікації:
-1. **Звірка з Завданням 4 (`diagram_activity.md`):** Додано сигнал `EmailQueued` між `EnrollmentService` та `EmailWorker`, внесено `EduFlow Web SPA` у межу системи та виправлено в матриці посилання на вузол `ReadDB` у доріжці `PostgreSQL DB`.
-2. **Звірка з Завданням 3 (`diagram_seq.md`):** Узгоджено учасників п'яти діаграм `UC3` (`Web UI`, `EnrollmentController`, `AuthService`, `CourseService`, `EnrollmentService`, `БД`, `NotificationService`, `Email-сервіс`) із компонентами Завдання 5 та зафіксовано це у `ADR 005`, `spec.md` і `DEFENSE_task5.md`.
-3. **Звірка з Завданням 2 (`spec.md`):** Додано протокольні порти (`HTTP/REST`, `SQL`, `OIDC`, `SMTP`) під вимоги безпеки та зовнішніх інтеграцій (`R1`, `R2`, `R7`, `NFR-02`, `NFR-03`).
+### Первинна чернетка PlantUML від Gemini:
+```plantuml
+@startuml
+top to bottom direction
+skinparam componentStyle uml2
+skinparam linetype ortho
+
+interface "IOAuth2Provider" as IOAuth2
+interface "IMailSender" as IMail
+
+rectangle "Система EduFlow" as EduFlowSystem {
+
+  package "Клієнтський рівень" {
+    component "EduFlow Web SPA" as WebSPA {
+      portout "HTTPS" as SpaHttpsOut
+    }
+  }
+
+  package "Шар API та транспорту" {
+    component "REST API & Auth Middleware" as RestGateway {
+      portin "HTTP/REST" as ApiHttpIn
+    }
+  }
+
+  package "Шар прикладних сервісів" {
+    component "AuthService" as AuthService {
+      portout "OIDC" as OidcPort
+    }
+    component "CatalogService" as CatalogService
+    component "CourseAuthoringService" as CourseService
+    component "EnrollmentService" as EnrollService
+    component "EmailWorker" as EmailWorker {
+      portout "SMTP" as SmtpPort
+    }
+  }
+
+  package "Шар доступу до даних (Repository)" {
+    component "UserRepository" as UserRepo
+    component "CourseRepository" as CourseRepo
+    component "ModuleRepository" as ModuleRepo
+    component "EnrollmentRepository" as EnrollRepo
+    component "OutboxRepository" as OutboxRepo
+    component "SessionStore" as SessionRepo
+  }
+
+  database "PostgreSQL" as DB {
+    portin "SQL" as PgSqlIn
+  }
+}
+
+component "Identity Provider\n(Google OAuth 2.0)" as GoogleIdP <<external system>>
+component "SMTP / Email Gateway" as SMTPGateway <<external system>>
+
+' Клієнт -> API через порти
+SpaHttpsOut --> ApiHttpIn : HTTPS / JSON
+
+' API -> Сервіси та сесії (пунктирні залежності)
+RestGateway ..> AuthService : <<uses>>
+RestGateway ..> CatalogService : <<uses>>
+RestGateway ..> CourseService : <<uses>>
+RestGateway ..> EnrollService : <<uses>>
+RestGateway ..> SessionRepo : <<uses>>
+
+' Асинхронний сигнал процесу Завдання 4
+EnrollService ..> EmailWorker : <<async signal>>\nEmailQueued
+
+' Сервіси -> Репозиторії (пунктирні залежності, без циклів)
+AuthService ..> UserRepo : <<uses>>
+AuthService ..> SessionRepo : <<uses>>
+
+CatalogService ..> CourseRepo : <<uses>>
+
+CourseService ..> CourseRepo : <<uses>>
+CourseService ..> ModuleRepo : <<uses>>
+
+EnrollService ..> CourseRepo : <<uses>>
+EnrollService ..> ModuleRepo : <<uses>>
+EnrollService ..> EnrollRepo : <<uses>>
+EnrollService ..> OutboxRepo : <<uses>>
+
+EmailWorker ..> OutboxRepo : <<uses>>
+
+' Репозиторії -> PostgreSQL через порт SQL
+UserRepo --> PgSqlIn
+CourseRepo --> PgSqlIn
+ModuleRepo --> PgSqlIn
+EnrollRepo --> PgSqlIn
+OutboxRepo --> PgSqlIn
+SessionRepo --> PgSqlIn
+
+' Замінні зовнішні контракти (lollipop & socket) через порти
+GoogleIdP --() IOAuth2
+OidcPort --( IOAuth2
+
+SMTPGateway --() IMail
+SmtpPort --( IMail
+@enduml
+```
+
+### Фінальний текст `diagram_component.puml`, зафіксований у репозиторії (`a98715e`):
+```plantuml
+@startuml
+top to bottom direction
+skinparam componentStyle uml2
+
+interface "IOAuth2Provider" as IOAuth2
+interface "IMailSender" as IMail
+
+rectangle "Система EduFlow" as EduFlowSystem {
+
+  package "Клієнтський рівень" {
+    component "EduFlow Web SPA" as WebSPA {
+      portout "HTTPS" as SpaHttpsOut
+    }
+  }
+
+  package "Шар API та транспорту" {
+    component "REST API & Auth Middleware" as RestGateway {
+      portin "HTTP/REST" as ApiHttpIn
+    }
+  }
+
+  package "Шар прикладних сервісів" {
+    component "AuthService" as AuthService {
+      portout "OIDC" as OidcPort
+    }
+    component "CatalogService" as CatalogService
+    component "CourseAuthoringService" as CourseService
+    component "EnrollmentService" as EnrollService
+    component "EmailWorker" as EmailWorker {
+      portout "SMTP" as SmtpPort
+    }
+  }
+
+  package "Шар доступу до даних (Repository)" {
+    component "UserRepository" as UserRepo
+    component "CourseRepository" as CourseRepo
+    component "ModuleRepository" as ModuleRepo
+    component "EnrollmentRepository" as EnrollRepo
+    component "OutboxRepository" as OutboxRepo
+    component "SessionStore" as SessionRepo
+  }
+
+  database "PostgreSQL" as DB {
+    portin "SQL" as PgSqlIn
+  }
+}
+
+component "Identity Provider\n(Google OAuth 2.0)" as GoogleIdP <<external system>>
+component "SMTP / Email Gateway" as SMTPGateway <<external system>>
+
+SpaHttpsOut --> ApiHttpIn : HTTPS / JSON
+
+RestGateway ..> AuthService : <<uses>>
+RestGateway ..> CatalogService : <<uses>>
+RestGateway ..> CourseService : <<uses>>
+RestGateway ..> EnrollService : <<uses>>
+RestGateway ..> SessionRepo : <<uses>>
+
+EnrollService ..> EmailWorker : <<async signal>>\nEmailQueued
+
+AuthService ..> UserRepo : <<uses>>
+AuthService ..> SessionRepo : <<uses>>
+
+CatalogService ..> CourseRepo : <<uses>>
+
+CourseService ..> CourseRepo : <<uses>>
+CourseService ..> ModuleRepo : <<uses>>
+
+EnrollService ..> CourseRepo : <<uses>>
+EnrollService ..> ModuleRepo : <<uses>>
+EnrollService ..> EnrollRepo : <<uses>>
+EnrollService ..> OutboxRepo : <<uses>>
+
+EmailWorker ..> OutboxRepo : <<uses>>
+
+UserRepo --> PgSqlIn
+CourseRepo --> PgSqlIn
+ModuleRepo --> PgSqlIn
+EnrollRepo --> PgSqlIn
+OutboxRepo --> PgSqlIn
+SessionRepo --> PgSqlIn
+
+GoogleIdP -- IOAuth2
+OidcPort --( IOAuth2
+
+SMTPGateway -- IMail
+SmtpPort --( IMail
+@enduml
+```
+
+### Внесені зміни між чернеткою та фінальною версією в репозиторії:
+1. Прибрано директиву `skinparam linetype ortho` для коректного автоматичного компонування пакетів і портів.
+2. Замінено зв'язки `GoogleIdP --() IOAuth2` та `SMTPGateway --() IMail` на `GoogleIdP -- IOAuth2` і `SMTPGateway -- IMail` (PlantUML відображає наданий інтерфейс lollipop через `--` у парі з `interface`).
+3. Вилучено службові коментарі з вихідного тексту діаграми (`' ...`).
+4. Для генерації `diagram_component.svg` використано штатний 6-бітний кодувальник PlantUML замість стандартного `base64`.
+5. Зіставлення учасників `diagram_seq.md` і вузла `ReadDB` у `spec.md` зафіксовано під час злиття `ebe8c45`, а документування фізичної таблиці `Session` (поза концептуальною ER-моделлю Завдання 1) винесено в окремий коміт оновлення `ADR 005` та `spec.md`.
